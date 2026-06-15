@@ -1,10 +1,19 @@
-## Simulador de examen teórico de licencia de conducir
-Sólo válido para la provincia de Córdoba
+Simulador Teórico de Licencia de Conducir
 
-### Cómo lo hice?
-Le pasé el PDF del manual del buen conductor (material de estudio oficial) a Gemini 2.5 pro y pedí que extraiga las preguntas junto a las respuestas correctas.
-Luego generé un script de python que arma tests con cualquier cantidad de preguntas (por defecto 20, el número de pregutnas en el examen oficial).
+Este proyecto es un fork de [teorico-licencia-conducir](https://github.com/ivo-pfaffen/teorico-licencia-conducir).
 
-### Para usar
-1. Cloná el repo
-2. Corré el script `python3 test.py --n 5` donde el parámetro `--n` define el número de preguntas
+Surgió de mi necesidad de prepararme para el examen teórico de conducción y de las ganas de contar con una interfaz gráfica que hiciera el proceso de estudio más cómodo y accesible. 
+
+Aún se mantiene la versión de consola original, por si uno prefiere utilizarla
+
+## Con interfaz
+
+```bash
+python3 program.py
+```
+
+## Versión de consola
+
+```bash
+python3 console.py
+```
