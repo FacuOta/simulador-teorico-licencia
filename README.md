@@ -1,4 +1,4 @@
-Simulador Teórico de Licencia de Conducir
+# Simulador Teórico de Licencia de Conducir
 
 Este proyecto es un fork de [teorico-licencia-conducir](https://github.com/ivo-pfaffen/teorico-licencia-conducir).
 
