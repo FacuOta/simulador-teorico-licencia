@@ -1,13 +1,14 @@
 import sys
 import csv
 import random
+from pathlib import Path
 from dataclasses import dataclass, field
 from PySide6.QtWidgets import (
     QApplication, QLabel, QWidget, QPushButton, QVBoxLayout,
     QLineEdit, QStackedWidget, QHBoxLayout, QFrame, QProgressBar,
     QGraphicsDropShadowEffect, QSizePolicy, QScrollArea
 )
-from PySide6.QtGui import QIntValidator, QFont, QColor
+from PySide6.QtGui import QIntValidator, QFont, QColor, QPixmap, QFontMetrics
 from PySide6.QtCore import Qt, Signal
 
 
@@ -56,6 +57,12 @@ QLabel#question {
     font-weight: 600;
     color: #2d3142;
     padding: 12px 4px;
+}
+QLabel#imagePreview {
+    background-color: #f7f8fb;
+    border: 1px solid #e0e3ea;
+    border-radius: 14px;
+    padding: 10px;
 }
 QLabel#scoreLabel {
     font-size: 48px;
@@ -350,6 +357,7 @@ class ExamScreen(QWidget):
         super().__init__(parent)
         self.state = state
         self._option_buttons: dict[str, QPushButton] = {}
+        self._option_texts: dict[str, str] = {}
         self.showing_result = False
         self._build_ui()
 
@@ -377,6 +385,12 @@ class ExamScreen(QWidget):
         self.question_label.setWordWrap(True)
         self.question_label.setMinimumWidth(200)
 
+        self.image_label = QLabel()
+        self.image_label.setObjectName("imagePreview")
+        self.image_label.setAlignment(Qt.AlignCenter)
+        self.image_label.setVisible(False)
+        self.image_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+
         # Options container
         self.options_widget = QWidget()
         self.options_layout = QVBoxLayout(self.options_widget)
@@ -403,6 +417,7 @@ class ExamScreen(QWidget):
 
         card_layout.addLayout(progress_row)
         card_layout.addWidget(self.question_label)
+        card_layout.addWidget(self.image_label)
         card_layout.addWidget(self.options_widget)
         card_layout.addSpacing(8)
         card_layout.addLayout(btn_row)
@@ -428,6 +443,7 @@ class ExamScreen(QWidget):
         self.progress_bar.setValue(idx + 1)
 
         self.question_label.setText(pregunta['question'])
+        self._update_image(pregunta)
 
         # Clear old option buttons
         self._option_buttons.clear()
@@ -444,22 +460,75 @@ class ExamScreen(QWidget):
             ('d', pregunta.get('option_d', '')),
         ]
 
+        self._option_texts.clear()
         for key, texto in opciones:
             if texto:
-                btn = QPushButton(f"  {key.upper()})  {texto}")
+                btn = QPushButton(self._format_option_text(key, texto))
                 btn.setObjectName("option")
                 btn.setCursor(Qt.PointingHandCursor)
                 btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
-                # Allow long option text to wrap
+                btn.setProperty("base_text", texto)
                 btn.setStyleSheet(btn.styleSheet() + "text-align: left;")
-                btn.setMinimumHeight(44)
                 btn.clicked.connect(lambda checked=False, k=key, b=btn: self._select_option(k, b))
                 self.options_layout.addWidget(btn)
                 self._option_buttons[key] = btn
+                self._option_texts[key] = texto
 
         self.state.selected_option = None
         self.showing_result = False
         self.next_btn.setText("Comprobar respuesta")
+
+    def _format_option_text(self, key: str, texto: str, prefix: str = "") -> str:
+        label = f"{prefix}{key.upper()})  " if prefix else f"{key.upper()})  "
+        available_width = max(self.options_widget.width() - 70, 460)
+        metrics = QFontMetrics(self.font())
+        wrapped_lines: list[str] = []
+        current_line = ""
+
+        for word in texto.split():
+            candidate = word if not current_line else f"{current_line} {word}"
+            if metrics.horizontalAdvance(candidate) <= available_width:
+                current_line = candidate
+            else:
+                if current_line:
+                    wrapped_lines.append(current_line)
+                current_line = word
+
+        if current_line:
+            wrapped_lines.append(current_line)
+
+        if not wrapped_lines:
+            wrapped_lines = [texto]
+
+        return label + "\n".join(wrapped_lines)
+
+    def _update_image(self, pregunta: dict):
+        question_number = str(pregunta.get('question_number', '')).strip()
+        if not question_number:
+            self.image_label.clear()
+            self.image_label.hide()
+            return
+
+        image_path = Path(__file__).resolve().parent / "imagenes" / question_number
+        if not image_path.exists():
+            self.image_label.clear()
+            self.image_label.hide()
+            return
+
+        pixmap = QPixmap(str(image_path))
+        if pixmap.isNull():
+            self.image_label.clear()
+            self.image_label.hide()
+            return
+
+        preview = pixmap.scaled(
+            640,
+            360,
+            Qt.KeepAspectRatio,
+            Qt.SmoothTransformation,
+        )
+        self.image_label.setPixmap(preview)
+        self.image_label.show()
 
     def _select_option(self, key: str, clicked_btn: QPushButton):
         if self.showing_result:
@@ -487,10 +556,10 @@ class ExamScreen(QWidget):
                 btn.setCursor(Qt.ArrowCursor)
                 if key == correct_key:
                     btn.setStyleSheet(OPTION_CORRECT_STYLE)
-                    btn.setText(f" ✔  {btn.text().strip()}")
+                    btn.setText(self._format_option_text(key, self._option_texts[key], "✔  "))
                 elif key == selected_key and key != correct_key:
                     btn.setStyleSheet(OPTION_INCORRECT_STYLE)
-                    btn.setText(f" ✖  {btn.text().strip()}")
+                    btn.setText(self._format_option_text(key, self._option_texts[key], "✖  "))
             
             total = len(self.state.preguntas)
             if idx == total - 1:
