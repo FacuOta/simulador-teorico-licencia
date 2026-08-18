@@ -5,3 +5,8 @@ __pycache__/
 venv/
 .pytest_cache/
 .mypy_cache/
+# Ejecutables compilados: van a Releases, no al repo
+programa
+*.exe
+build/
+dist/
